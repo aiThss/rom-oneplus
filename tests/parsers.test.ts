@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  archiveUrl,
   parseArchive,
   parseSourceForge,
   parseOta,
@@ -13,7 +14,12 @@ import {
   safeZipDownload,
   matchMirror,
 } from '../lib/parsers.ts';
-import { defaultSettings, visibleEntry, type Entry } from '../lib/model.ts';
+import {
+  defaultSettings,
+  resolveActiveView,
+  visibleEntry,
+  type Entry,
+} from '../lib/model.ts';
 import { validateSettings, validateCustom } from '../lib/validation.ts';
 import { parseXiaomiDevice, parseXiaomiIndex } from '../lib/xiaomi.ts';
 const path = 'Oneplus 13/Custom Roms';
@@ -289,4 +295,52 @@ void test('Flashing Guide section is registered right below archive and category
   });
   assert.equal(customEntry.category, 'flashing-guide');
 });
+
+void test('resolveActiveView skips hidden/disabled tabs and promotes the first enabled section', () => {
+  const liveLikeConfig = {
+    ...defaultSettings,
+    sections: [
+      { id: 'archive', enabled: false, order: 0 },
+      { id: 'flashing-guide', enabled: true, order: 0 },
+      { id: 'xiaomi', enabled: false, order: 6 },
+      { id: 'recovery', enabled: true, order: 1 },
+      { id: 'ota', enabled: true, order: 2 },
+    ],
+  };
+  assert.equal(resolveActiveView('', liveLikeConfig), 'flashing-guide');
+  assert.equal(resolveActiveView('archive', liveLikeConfig), 'flashing-guide');
+  assert.equal(resolveActiveView('xiaomi', liveLikeConfig), 'flashing-guide');
+  assert.equal(resolveActiveView('ota', liveLikeConfig), 'ota');
+  assert.equal(resolveActiveView('donate', liveLikeConfig), 'donate');
+});
+
+void test('archiveUrl uses ?view=files and parseOta preserves new upstream metadata', () => {
+  assert.equal(
+    archiveUrl(''),
+    'https://roms.danielspringer.at/index.php?view=files',
+  );
+  assert.equal(
+    archiveUrl('Oneplus 15'),
+    'https://roms.danielspringer.at/index.php?view=files&dir=Oneplus%2015',
+  );
+  const entry = parseOta({
+    releases: [
+      {
+        id: 'op15-1',
+        device: 'OP 15',
+        region: 'CN',
+        model: 'PLK110',
+        version: 'PLK110_16.0.0.208(CN01)',
+        ota_version: 'PLK110_11.A.25_0250_202510232056',
+        build_timestamp: '2025-10-23T20:56:00',
+        security_patch: '2025-10-01',
+      },
+    ],
+  })[0];
+  assert.equal(entry.model, 'PLK110');
+  assert.equal(entry.securityPatch, '2025-10-01');
+  assert.equal(entry.buildTimestamp, '2025-10-23T20:56:00');
+  assert.equal(entry.otaVersion, 'PLK110_11.A.25_0250_202510232056');
+});
+
 

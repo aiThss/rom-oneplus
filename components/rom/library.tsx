@@ -21,7 +21,6 @@ import {
   X,
   FileText,
   Heart,
-  Send,
   Check,
   TriangleAlert,
   Loader2,
@@ -36,6 +35,7 @@ import {
   api,
   useRemote,
   CopyButton,
+  TelegramMirrorButton,
   External,
   EmptyState,
   Loading,
@@ -61,6 +61,7 @@ import {
   brandOf,
   displayName,
   formatBytes,
+  resolveActiveView,
   type Settings,
   type Cached,
   type Catalog,
@@ -74,13 +75,12 @@ import type { Traffic } from '@/lib/parsers';
 import { deviceSpecFor } from '@/lib/device-specs';
 import { regionLabel, useLanguage } from '@/lib/language';
 
-const CHINA_DEVICE_NOTE = 'Mọi thiết bị đến từ China chỉ sử dụng SuperFLasher';
-
 function translateTechnicalNote(note: string) {
   const translations: Record<string, string> = {
-    'CN devices: use Super Flashers.': CHINA_DEVICE_NOTE,
+    'CN devices: use Super Flashers.':
+      'Gói SuperFlasher đã ngừng phát triển. Hãy tải Full OTA ở mục Firmware OTA và dùng Fastboot Firmware Flasher (FFF).',
     'Other regions: use Regional Flashers.':
-      'Các khu vực khác: sử dụng Regional Flasher.',
+      'Dùng Full OTA trong mục Firmware OTA kèm Fastboot Firmware Flasher (FFF).',
     'Custom ROMs work on both variants.':
       'ROM tùy biến hoạt động trên cả hai biến thể.',
     'Hybrid builds can also be flashed with OrangeFox Recovery.':
@@ -90,11 +90,10 @@ function translateTechnicalNote(note: string) {
 }
 
 function locationState() {
-  if (typeof window === 'undefined')
-    return { view: 'archive', path: '', brand: '' };
+  if (typeof window === 'undefined') return { view: '', path: '', brand: '' };
   const p = new URLSearchParams(location.search);
   return {
-    view: p.get('view') || 'archive',
+    view: p.get('view') || '',
     path: p.get('path') || '',
     brand: p.get('brand') || '',
   };
@@ -124,7 +123,7 @@ function localizedEntryDescription(
     .replace(/mở danh sách ROM HyperOS/gi, 'open HyperOS ROM list');
 }
 export function Library() {
-  const [loc, setLoc] = useState({ view: 'archive', path: '', brand: '' });
+  const [loc, setLoc] = useState({ view: '', path: '', brand: '' });
   const { language } = useLanguage();
   const en = language === 'en';
   const {
@@ -142,9 +141,7 @@ export function Library() {
       : config.name + ' — ROM, firmware & recovery';
   }, [config.name, en]);
   if (configLoading && !settings && !configError) return <Loading />;
-  const activeView = loc.view === 'xiaomi' ? 'archive' : loc.view;
-  const visible =
-    config.sections.find((s) => s.id === activeView)?.enabled !== false;
+  const activeView = resolveActiveView(loc.view, config);
   return (
     <Shell
       active={activeView}
@@ -154,16 +151,7 @@ export function Library() {
     >
       <>
         {configError && <ErrorState error={configError} />}{' '}
-        {!visible ? (
-          <EmptyState
-            title={en ? 'Category hidden' : 'Danh mục đang ẩn'}
-            description={
-              en
-                ? 'The administrator has disabled this category.'
-                : 'Quản trị viên đã tắt mục này.'
-            }
-          />
-        ) : activeView === 'flashing-guide' ? (
+        {activeView === 'flashing-guide' ? (
           <FlashingGuideView />
         ) : activeView === 'ota' ? (
           <OtaView />
@@ -401,12 +389,7 @@ function ArchiveView({
   const data = result.data?.data;
   const deviceRoot = path.split('/')[0];
   const sourceNotes = (data?.notes ?? []).map(translateTechnicalNote);
-  const technicalNotes =
-    path &&
-    (deviceSpecFor(deviceRoot) || data?.preview) &&
-    !sourceNotes.includes(CHINA_DEVICE_NOTE)
-      ? [CHINA_DEVICE_NOTE, ...sourceNotes]
-      : sourceNotes;
+  const technicalNotes = sourceNotes;
   const entries = useMemo(() => {
     let list = (data?.entries || []).filter(
       (e) =>
@@ -611,12 +594,7 @@ function ArchiveView({
           </summary>
           <ul>
             {technicalNotes.map((n, i) => (
-              <li
-                key={i}
-                className={`${isArb(n) ? 'arb-text' : ''}${
-                  n === CHINA_DEVICE_NOTE ? ' china-device-note' : ''
-                }`}
-              >
+              <li key={i} className={isArb(n) ? 'arb-text' : ''}>
                 {isArb(n) ? (
                   <span className="arb-tag">
                     <TriangleAlert size={12} />
@@ -942,45 +920,6 @@ type Change = {
   updatedAt: number;
   error?: string;
 };
-function TelegramMirrorButton({ url }: { url: string }) {
-  const { language } = useLanguage();
-  const en = language === 'en';
-  const [copied, setCopied] = useState(false);
-
-  const handleMirror = async () => {
-    const text = `/m ${url}`;
-    try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      }
-    } catch {
-      // ignore
-    }
-    setCopied(true);
-    window.open('https://t.me/jinmups_vn', '_blank', 'noopener,noreferrer');
-    setTimeout(() => setCopied(false), 2500);
-  };
-
-  return (
-    <Button
-      variant="outline"
-      className="action secondary-action"
-      onClick={handleMirror}
-      title={
-        en
-          ? 'Copy the /m command and open Telegram to create a Google Drive mirror'
-          : 'Sao chép cú pháp /m và mở nhóm Telegram để tạo mirror Google Drive'
-      }
-    >
-      {copied ? <Check size={15} /> : <Send size={15} />}
-      {copied
-        ? en
-          ? 'Mirror command copied'
-          : 'Đã chép lệnh mirror'
-        : 'Mirror Google Drive'}
-    </Button>
-  );
-}
 
 function OtaDownloadBox({ entry }: { entry: Entry }) {
   const { language } = useLanguage();
@@ -1136,14 +1075,42 @@ function OtaDownloadBox({ entry }: { entry: Entry }) {
               )}
             </Button>
             {!loading && (
-              <Button
-                variant="outline"
-                className="action secondary-action"
-                onClick={() => handleResolve(false)}
-              >
-                <Sparkles size={14} />
-                {en ? 'Get direct link only' : 'Chỉ lấy link tải'}
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  className="action secondary-action"
+                  onClick={() => handleResolve(false)}
+                >
+                  <Sparkles size={14} />
+                  {en ? 'Get direct link only' : 'Chỉ lấy link tải'}
+                </Button>
+                <TelegramMirrorButton
+                  resolveUrl={async () => {
+                    const query = new URLSearchParams({
+                      id: entry.id,
+                      device: entry.device || '',
+                      region: entry.region || '',
+                      version: entry.version || entry.name || '',
+                    });
+                    const data = await api<{
+                      ok: boolean;
+                      url: string;
+                      expires_at?: number;
+                    }>(`/api/ota/resolve?${query.toString()}`);
+                    if (!data.ok || !data.url) {
+                      throw new Error(
+                        en
+                          ? 'Could not retrieve OTA link.'
+                          : 'Không lấy được link OTA từ máy chủ nguồn.',
+                      );
+                    }
+                    setResolvedUrl(data.url);
+                    setExpiresAt(data.expires_at || 0);
+                    return data.url;
+                  }}
+                  onError={setError}
+                />
+              </>
             )}
             <External href={entry.sourceUrl}>
               {en ? 'Open source tool' : 'Mở công cụ nguồn'}

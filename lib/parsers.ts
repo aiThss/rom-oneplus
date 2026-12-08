@@ -37,7 +37,7 @@ export function safeLink(value: string, base = ARCHIVE) {
   }
 }
 export function archiveUrl(path: string) {
-  return `${ARCHIVE}/index.php${path ? '?dir=' + encodeURIComponent(normalizedPath(path)) : ''}`;
+  return `${ARCHIVE}/index.php?view=files${path ? '&dir=' + encodeURIComponent(normalizedPath(path)) : ''}`;
 }
 export function sfUrl(path: string) {
   return (
@@ -372,6 +372,19 @@ export function parseOta(value: unknown): Entry[] {
       version: v.version,
       device: v.device,
       region: typeof v.region === 'string' ? v.region : '',
+      model: typeof v.model === 'string' && v.model ? v.model : undefined,
+      otaVersion:
+        typeof v.ota_version === 'string' && v.ota_version
+          ? v.ota_version
+          : undefined,
+      buildTimestamp:
+        typeof v.build_timestamp === 'string' && v.build_timestamp
+          ? v.build_timestamp
+          : undefined,
+      securityPatch:
+        typeof v.security_patch === 'string' && v.security_patch
+          ? v.security_patch
+          : undefined,
       path: v.id,
       parent: '',
       sourceUrl: ARCHIVE + '/index.php?view=ota',

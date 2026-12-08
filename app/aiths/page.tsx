@@ -1,12 +1,7 @@
-import { Admin } from '@/components/rom/admin';
-import { LanguageProvider } from '@/lib/language';
+import { notFound } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
 export default function AithsPage() {
-  return (
-    <LanguageProvider>
-      <Admin />
-    </LanguageProvider>
-  );
+  notFound();
 }

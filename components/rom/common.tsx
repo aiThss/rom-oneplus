@@ -9,9 +9,12 @@ import {
   RefreshCw,
   AlertCircle,
   ExternalLink,
+  Send,
+  Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/lib/language';
+import { TELEGRAM_MIRROR_GROUP_URL } from '@/lib/model';
 import {
   Empty,
   EmptyHeader,
@@ -295,6 +298,92 @@ export function SearchPicker({
     </label>
   );
 }
+export function TelegramMirrorButton({
+  url,
+  resolveUrl,
+  size = 'default',
+  className = 'action secondary-action',
+  onError,
+}: {
+  url?: string;
+  resolveUrl?: () => Promise<string>;
+  size?: 'default' | 'sm';
+  className?: string;
+  onError?: (message: string) => void;
+}) {
+  const { language } = useLanguage();
+  const en = language === 'en';
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const handleMirror = async () => {
+    setBusy(true);
+    try {
+      const targetUrl = url || (resolveUrl ? await resolveUrl() : '');
+      if (!targetUrl) {
+        throw new Error(
+          en
+            ? 'Could not obtain a download link to mirror.'
+            : 'Không lấy được link tải để tạo mirror.',
+        );
+      }
+      const command = `/m ${targetUrl}`;
+      try {
+        if (navigator?.clipboard?.writeText) {
+          await navigator.clipboard.writeText(command);
+        }
+      } catch {
+        // Ignore clipboard errors when browser blocks async clipboard writes.
+      }
+      setCopied(true);
+      window.open(TELEGRAM_MIRROR_GROUP_URL, '_blank', 'noopener,noreferrer');
+      setTimeout(() => setCopied(false), 3000);
+    } catch (err) {
+      onError?.(
+        (err as Error).message ||
+          (en
+            ? 'Could not prepare the mirror command.'
+            : 'Không chuẩn bị được lệnh mirror.'),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size={size}
+      className={className}
+      disabled={busy || (!url && !resolveUrl)}
+      onClick={handleMirror}
+      title={
+        en
+          ? 'Copy the /m command and open Telegram group to mirror quickly to Google Drive'
+          : 'Sao chép cú pháp /m và mở nhóm bot Telegram để get nhanh link sang Google Drive'
+      }
+    >
+      {busy ? (
+        <Loader2 size={15} className="animate-spin" />
+      ) : copied ? (
+        <Check size={15} />
+      ) : (
+        <Send size={15} />
+      )}
+      {busy
+        ? en
+          ? 'Preparing mirror…'
+          : 'Đang lấy link mirror…'
+        : copied
+          ? en
+            ? 'Copied /m — Paste in Telegram'
+            : 'Đã chép /m — Dán vào Telegram'
+          : 'Mirror Google Drive'}
+    </Button>
+  );
+}
+
 export function timeLabel(time: number) {
   return new Date(time).toLocaleString('vi-VN', {
     hour: '2-digit',

@@ -87,13 +87,14 @@ export function Shell({
     document.documentElement.classList.toggle('dark', dark);
   }, [dark]);
   const links = sections
-    ? sections
+    ? [...sections]
+        .map((s, index) => ({ ...s, index }))
         .filter((s) => s.enabled)
-        .sort((a, b) => a.order - b.order)
+        .sort((a, b) => a.order - b.order || a.index - b.index)
         .map((s) => navigation.find((n) => n.id === s.id))
         .filter((n) => n && !n.hidden)
         .filter(Boolean)
-    : navigation;
+    : navigation.filter((n) => !n.hidden);
   const labels = useMemo(
     () =>
       language === 'en'

@@ -24,7 +24,7 @@ import {
   db,
   applyOverrides,
 } from '@/lib/store';
-import { isAdmin, login, logout, checkOrigin } from '@/lib/auth';
+import { isAdmin, checkOrigin } from '@/lib/auth';
 import {
   validateSettings,
   validateOverride,
@@ -105,13 +105,8 @@ export async function GET(req: Request) {
           : { ...defaultSettings.donate, ...config.donate, enabled: true },
       });
     }
-    if (route === 'auth')
-      return json({
-        authenticated: await isAdmin(req),
-        initialized: !!(await db()
-          .prepare('SELECT id FROM admin WHERE id=1')
-          .first()),
-      });
+    if (route === 'auth' || route.startsWith('auth/'))
+      return json({ error: 'Không tìm thấy.' }, 404);
     if (route.startsWith('assets/')) {
       const key = route.slice(7);
       if (!/^[a-f0-9-]+\.(png|jpg|webp)$/.test(key))
@@ -336,20 +331,19 @@ export async function POST(req: Request) {
       req,
       route === 'aiths/upload' ? 2300000 : 300000,
     );
-    if (route === 'admin' || route.startsWith('admin/'))
+    if (
+      route === 'admin' ||
+      route.startsWith('admin/') ||
+      route === 'auth' ||
+      route.startsWith('auth/')
+    )
       return json({ error: 'Không tìm thấy.' }, 404);
-    checkOrigin(req);
-    if (route === 'auth/login') {
-      const data = JSON.parse(new TextDecoder().decode(raw));
-      const cookie = await login(
-        req,
-        str(data.username, 100),
-        str(data.password, 200),
-      );
-      return json({ ok: true }, 200, { 'Set-Cookie': cookie });
+    if (route.startsWith('aiths/')) {
+      if (!(await isAdmin(req)))
+        return json({ error: 'Cần xác thực từ trang quản trị hợp nhất.' }, 401);
+    } else {
+      checkOrigin(req);
     }
-    if (route === 'auth/logout')
-      return json({ ok: true }, 200, { 'Set-Cookie': await logout(req) });
     if (route === 'root-patch/start') {
       const data = JSON.parse(new TextDecoder().decode(raw));
       return json(
@@ -389,8 +383,8 @@ export async function POST(req: Request) {
         }),
       );
     }
-    if (!(await isAdmin(req)))
-      return json({ error: 'Cần đăng nhập quản trị.' }, 401);
+    if (!route.startsWith('aiths/'))
+      return json({ error: 'Không tìm thấy.' }, 404);
     if (route === 'aiths/upload') {
       if (Number(req.headers.get('content-length')) > 2300000)
         throw new Error('Ảnh tối đa 2 MB.');

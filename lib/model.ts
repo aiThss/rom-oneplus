@@ -8,6 +8,10 @@ export type Entry = {
   parent: string;
   device?: string;
   region?: string;
+  model?: string;
+  otaVersion?: string;
+  buildTimestamp?: string;
+  securityPatch?: string;
   category?: string;
   version?: string;
   size?: number;
@@ -165,6 +169,7 @@ export const defaultSettings: Settings = {
     url: '',
   },
 };
+export const TELEGRAM_MIRROR_GROUP_URL = 'https://t.me/jinmups_vn';
 export const ARCHIVE = 'https://roms.danielspringer.at';
 export const SF = 'https://sourceforge.net/projects/oneplus13flashers/files/';
 export const OFOX =
@@ -236,4 +241,37 @@ export function visibleEntry(entry: Entry, settings: Settings) {
       (d) => !d.enabled && normalizeDevice(d.name) === normalizeDevice(device),
     )
   );
+}
+
+const INTERNAL_HIDDEN_SECTIONS = new Set(['xiaomi']);
+
+export function orderedVisibleSections(config: Settings) {
+  return [...config.sections]
+    .map((section, index) => ({ ...section, index }))
+    .filter(
+      (section) =>
+        section.enabled && !INTERNAL_HIDDEN_SECTIONS.has(section.id),
+    )
+    .sort((a, b) => a.order - b.order || a.index - b.index);
+}
+
+export function resolveActiveView(
+  requestedView: string | null | undefined,
+  config: Settings,
+): string {
+  const normalized =
+    requestedView === 'xiaomi' ? 'archive' : (requestedView || '').trim();
+  const visible = orderedVisibleSections(config);
+  const donateEnabled = config.donate?.enabled !== false;
+
+  if (normalized === 'donate' && donateEnabled) {
+    return 'donate';
+  }
+  if (normalized && visible.some((s) => s.id === normalized)) {
+    return normalized;
+  }
+  if (visible.length > 0) {
+    return visible[0].id;
+  }
+  return donateEnabled ? 'donate' : 'flashing-guide';
 }

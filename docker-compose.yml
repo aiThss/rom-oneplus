@@ -14,8 +14,7 @@
       - PORT=3000
       - DATA_DIR=/app/data
       - PUBLIC_ORIGIN=
-      - ADMIN_USERNAME=
-      - ADMIN_PASSWORD=
+      - ADMIN_HUB_SECRET=
     volumes:
       - rom_data:/app/data
     healthcheck:

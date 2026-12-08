@@ -72,7 +72,7 @@ export function permittedMetadataUrl(raw: string) {
         }
       } else if (
         !u.searchParams.has('view') ||
-        ['md5', 'changelog'].includes(u.searchParams.get('view')!)
+        ['md5', 'changelog', 'files'].includes(u.searchParams.get('view')!)
       ) {
         return u;
       }
